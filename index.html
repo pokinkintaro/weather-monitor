@@ -76,11 +76,11 @@ body{background:
 </style>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style id="iphoneOverride">
-html,body{width:100vw!important;height:100dvh!important;overflow:hidden!important}
+html,body{width:100vw!important;height:var(--appH,100dvh)!important;overflow:hidden!important}
 #fsbar,#themebar{display:none!important}
-.wrap{display:flex!important;flex-direction:row!important;gap:0!important;padding:0!important;height:100dvh!important;width:100vw!important;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory;scrollbar-width:none}
+.wrap{display:flex!important;flex-direction:row!important;gap:0!important;padding:0!important;height:var(--appH,100dvh)!important;width:100vw!important;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory;scrollbar-width:none}
 .wrap::-webkit-scrollbar{display:none}
-.left,.right{flex:0 0 100vw!important;width:100vw!important;height:100dvh!important;scroll-snap-align:start;padding:calc(18px + env(safe-area-inset-top)) 16px max(34px,env(safe-area-inset-bottom))!important;box-sizing:border-box}
+.left,.right{flex:0 0 100vw!important;width:100vw!important;height:var(--appH,100dvh)!important;scroll-snap-align:start;padding:calc(18px + var(--sat,env(safe-area-inset-top))) 16px max(34px,env(safe-area-inset-bottom))!important;box-sizing:border-box}
 .right{gap:14px!important}
 .left{gap:0!important}
 .gcard,.weekly{flex:1 1 0!important;height:auto!important;min-height:0!important;padding:14px 16px!important}
@@ -112,7 +112,64 @@ html,body{width:100vw!important;height:100dvh!important;overflow:hidden!importan
 .hero{height:78px!important}.htemp{font-size:72px!important}
 .avg .big{font-size:38px!important}
 .place{font-size:20px!important}.time{font-size:84px!important}.date{font-size:19px!important}
-</style></head><body><div class="wrap"><div class="left">
+</style><script>
+/* standalone(ホーム画面起動)時の上端切れ対策:
+   iOSではblack-translucent時にenv(safe-area-inset-top)が0になり、
+   100dvhがinset分短くなる場合があるため、実測値で補正する。
+   Safari(非standalone)では何もしない。 */
+(function(){
+ var standalone=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+ if(!standalone)return;
+ /* 更新検知: HEADでetagだけ確認し、変わっていた時だけ1回取り直す。
+    通常起動では再読み込みしない。オフライン・失敗時は何もしない。 */
+ try{
+  if(navigator.onLine&&window.fetch&&/^https?:$/.test(location.protocol)){
+   fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){
+    var tag=r.headers.get('etag')||r.headers.get('last-modified');
+    if(!tag)return;
+    var stored=null;try{stored=localStorage.getItem('htmlTag');}catch(e){}
+    if(stored&&stored!==tag&&!sessionStorage.getItem('cbReload')){
+     sessionStorage.setItem('cbReload','1');
+     location.replace(location.pathname+'?cb='+Date.now());
+    }else{
+     try{localStorage.setItem('htmlTag',tag);}catch(e){}
+    }
+   }).catch(function(){});
+  }
+ }catch(e){}
+ function envTop(){
+  try{
+   var d=document.createElement('div');
+   d.style.cssText='position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;padding-top:env(safe-area-inset-top)';
+   document.documentElement.appendChild(d);
+   var v=parseFloat(getComputedStyle(d).paddingTop)||0;
+   d.remove();
+   return v;
+  }catch(e){return 0;}
+ }
+ var lastSat=0;
+ function apply(){
+  var root=document.documentElement;
+  if(innerHeight<innerWidth){root.style.removeProperty('--sat');root.style.removeProperty('--appH');return;}
+  var vh=innerHeight;
+  if(window.visualViewport&&visualViewport.height)vh=Math.min(vh,visualViewport.height);
+  var diff=screen.height-vh;
+  if(diff<0||diff>120)diff=0;
+  /* 起動後にinnerHeightが全高へ変わってもinset分を失わないよう単調増加 */
+  var sat=Math.max(envTop(),diff,lastSat);
+  lastSat=sat;
+  root.style.setProperty('--sat',sat+'px');
+  if(screen.height>=innerHeight)root.style.setProperty('--appH',screen.height+'px');
+ }
+ apply();
+ addEventListener('resize',apply);
+ addEventListener('pageshow',apply);
+ if(window.visualViewport)visualViewport.addEventListener('resize',apply);
+ addEventListener('orientationchange',function(){setTimeout(apply,300);});
+ /* 起動直後はinnerHeightが安定しない場合があるため遅延再計測（--satは単調増加） */
+ [100,500,1500].forEach(function(t){setTimeout(apply,t);});
+})();
+</script></head><body><div class="wrap"><div class="left">
 <div class="glass herocard"><div class="hero" id="hero"></div>
 <div class="hhl"><span><span class="lab">最高</span><span class="hi" id="hi"></span></span><span><span class="lab">最低</span><span class="lo" id="lo"></span></span></div></div>
 <div class="glass avg"><div><div class="big" id="avgBig"></div><div class="cap" id="avgCap"></div></div><div class="side" id="avgSide"></div></div>
