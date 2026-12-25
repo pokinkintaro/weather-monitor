@@ -378,17 +378,24 @@ function render(data){
   var am=repCat(tCode.slice(6,12)),pm=repCat(tCode.slice(12,18));
   var hero='<span class="hicon '+am+'">'+iconSVG(am,112)+'</span>';
   if(am!==pm)hero+=ARROW+'<span class="hicon '+pm+'">'+iconSVG(pm,112)+'</span>';
-  hero+='<div class="htemp">'+fmt1(interp(H.temperature_2m,hi24+nowH))+'°</div>'; /* 現在気温は毎時値の補間、10秒tickで追随 */
+  var curTemp=interp(H.temperature_2m,hi24+nowH);
+  hero+='<div class="htemp">'+fmt1(curTemp)+'°</div>'; /* 現在気温は毎時値の補間、10秒tickで追随 */
   document.getElementById('hero').innerHTML=hero;
   document.getElementById('hi').textContent=fmt1(todayMax)+'°';
   document.getElementById('lo').textContent=fmt1(todayMin)+'°';
 
-  /* 平均比較 */
-  var normal=normalMax(now.getMonth()+1,now.getDate());
-  var rd=Math.round(todayMax-normal);
-  document.getElementById('avgBig').textContent=(rd>0?'+'+rd:rd<0?'−'+Math.abs(rd):'0')+'°C';
-  document.getElementById('avgCap').textContent=rd>0?'平均最高気温より高い':rd<0?'平均最高気温より低い':'平均最高気温並み';
-  document.getElementById('avgSide').innerHTML='今日　最高 '+Math.round(todayMax)+'<br>平均　最高 '+Math.round(normal);
+  /* 昨日同時刻比較（現在気温はヒーローと同一値） */
+  var yTemp=hi24>=24?interp(H.temperature_2m,hi24-24+nowH):null;
+  if(yTemp==null||isNaN(yTemp)||curTemp==null||isNaN(curTemp)){
+    document.getElementById('avgBig').textContent='--°C';
+    document.getElementById('avgCap').textContent='昨日同時刻の気温なし';
+    document.getElementById('avgSide').innerHTML='今日　現在 '+(curTemp==null||isNaN(curTemp)?'--':Math.round(curTemp))+'°<br>昨日　同時刻 --°';
+  }else{
+    var rd=Math.round(curTemp-yTemp);
+    document.getElementById('avgBig').textContent=(rd>0?'+'+rd:rd<0?'−'+Math.abs(rd):'0')+'°C';
+    document.getElementById('avgCap').textContent=rd>0?'昨日同時刻より高い':rd<0?'昨日同時刻より低い':'昨日同時刻と並み';
+    document.getElementById('avgSide').innerHTML='今日　現在 '+Math.round(curTemp)+'°<br>昨日　同時刻 '+Math.round(yTemp)+'°';
+  }
 
   /* 24時間天気バー */
   var cw=620/24,s='<svg width="620" height="68" viewBox="0 0 620 68"><defs>'
@@ -791,7 +798,7 @@ function renderRainNow(){
   var el=document.getElementById('rainnow');if(!el)return;
   var cls=rainNowState.classes?rainNowState.classes.slice():null;
   var refAge=cls?rnRefAge(rainNowState.base):0;
-  var dispKey=cls?(rainNowState.base+'/'+refAge+'/'+el.clientWidth+'x'+el.clientHeight):null;
+  var dispKey=cls?(rainNowState.base+'/'+refAge+'/'+el.clientWidth+'x'+el.clientHeight+'/'+(state.data?'data':'nodata')):null; /* データ到着前（モデル0）の表示をキャッシュしない */
   if(cls&&rainDisp.html&&rainDisp.key===dispKey){if(el.innerHTML!==rainDisp.html)el.innerHTML=rainDisp.html;return;}
   if(!cls){
     if(typeof rainFail!=='undefined'&&rainFail.count>=2){rnShowFailure();return;}
@@ -807,14 +814,15 @@ function renderRainNow(){
   try{
     var H=state.data.hourly,now=new Date(rnBaseEpoch(rainNowState.base)+refAge*60000),key=dateStr(now)+'T'+pad(now.getHours())+':00';
     var idx=H.time.indexOf(key);
-    if(idx>=0)modelRain=interp(H.precipitation,idx+now.getMinutes()/60)||0;
+    /* hourly.precipitation[T]はTで終わる1時間の合計。現在の雨量には次の時刻の値を基準にする（1時間ずらす） */
+    if(idx>=0)modelRain=interp(H.precipitation,idx+1+now.getMinutes()/60)||0;
   }catch(e){}
   /* 棒と同じ系列で判定する。現在>0なら現在形にし、「◯分後から」と言わない */
   var modelAt=function(m){
     try{
       var H=state.data.hourly,now=new Date(rnBaseEpoch(rainNowState.base)+refAge*60000),key=dateStr(now)+'T'+pad(now.getHours())+':00';
       var idx=H.time.indexOf(key);if(idx<0)return 0;
-      return interp(H.precipitation,idx+(now.getMinutes()+m)/60)||0;
+      return interp(H.precipitation,idx+1+(now.getMinutes()+m)/60)||0; /* 上と同じく1時間ずらす */
     }catch(e){return 0;}
   };
   var barV=[];
