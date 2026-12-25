@@ -80,7 +80,7 @@ html,body{width:100vw!important;height:100dvh!important;overflow:hidden!importan
 #fsbar,#themebar{display:none!important}
 .wrap{display:flex!important;flex-direction:row!important;gap:0!important;padding:0!important;height:100dvh!important;width:100vw!important;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory;scrollbar-width:none}
 .wrap::-webkit-scrollbar{display:none}
-.left,.right{flex:0 0 100vw!important;width:100vw!important;height:100dvh!important;scroll-snap-align:start;padding:18px 16px 34px!important;box-sizing:border-box}
+.left,.right{flex:0 0 100vw!important;width:100vw!important;height:100dvh!important;scroll-snap-align:start;padding:calc(18px + env(safe-area-inset-top)) 16px max(34px,env(safe-area-inset-bottom))!important;box-sizing:border-box}
 .right{gap:14px!important}
 .left{gap:0!important}
 .gcard,.weekly{flex:1 1 0!important;height:auto!important;min-height:0!important;padding:14px 16px!important}
