@@ -395,7 +395,7 @@ function render(data){
   var tMin=Math.min.apply(null,winTemp),tMax=Math.max.apply(null,winTemp);
   var sc=scaleFor(tMin,tMax,[{maxSpan:6,step:2},{maxSpan:14,step:5},{maxSpan:1e9,step:10}]);
   var Y=function(v){return 186-(v-sc.lo)/(sc.hi-sc.lo)*152;};
-  var g='<svg width="1092" height="232" viewBox="0 0 1092 232" style="overflow:visible">';
+  var g='<svg width="1092" height="248" viewBox="0 0 1092 248" style="overflow:visible">';
   for(var v=sc.lo;v<=sc.hi+0.001;v+=sc.step){
     g+='<line x1="76" y1="'+Y(v).toFixed(1)+'" x2="1012" y2="'+Y(v).toFixed(1)+'" stroke="rgba(255,255,255,.22)" stroke-width="1.5"/>'
       +'<text x="43" y="'+(Y(v)+9).toFixed(1)+'" font-size="26" fill="rgba(255,255,255,.85)" text-anchor="end">'+Math.round(v)+'°</text>';
@@ -445,7 +445,7 @@ function render(data){
   var ps=scaleFor(pMin,pMax,[{maxSpan:12,step:5},{maxSpan:1e9,step:10}]);
   document.getElementById('pext').textContent='最高 '+fmt1(pMax)+'　最低 '+fmt1(pMin);
   var PY=function(v){return 174-(v-ps.lo)/(ps.hi-ps.lo)*144;};
-  var pg='<svg width="1092" height="220" viewBox="0 0 1092 220" style="overflow:visible">';
+  var pg='<svg width="1092" height="236" viewBox="0 0 1092 236" style="overflow:visible">';
   /* 判定帯: 学習モデルによる6時間ブロック判定を今日0-24時にクリップ */
   pg+='<defs><clipPath id="pgc"><rect x="76" y="30" width="936" height="144"/></clipPath></defs><g clip-path="url(#pgc)">';
   var blockLevels=judgeLevels(H,hi24);
@@ -868,4 +868,4 @@ setInterval(fixGraphs,500); window.addEventListener('resize',function(){document
 .gcard{display:flex!important;flex-direction:column!important}
 #tempGraph,#presGraph{flex:1 1 auto!important;min-height:0!important;height:auto!important}
 #tempGraph svg,#presGraph svg{width:100%!important;height:100%!important;display:block}
-</style><style id="iphoneFix4">#tempGraph,#presGraph{height:198px!important;flex:none!important}#tempGraph svg,#presGraph svg{height:198px!important}</style></body></html>
+</style></body></html>
