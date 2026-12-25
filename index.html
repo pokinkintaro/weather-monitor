@@ -734,7 +734,7 @@ function renderRainNow(){
   var el=document.getElementById('rainnow');if(!el)return;
   var cls=rainNowState.classes?rainNowState.classes.slice():null;
   var refAge=cls?rnRefAge(rainNowState.base):0;
-  var dispKey=cls?(rainNowState.base+'/'+refAge):null;
+  var dispKey=cls?(rainNowState.base+'/'+refAge+'/'+el.clientWidth+'x'+el.clientHeight):null;
   if(cls&&rainDisp.html&&rainDisp.key===dispKey){if(el.innerHTML!==rainDisp.html)el.innerHTML=rainDisp.html;return;}
   if(!cls){
     if(typeof rainFail!=='undefined'&&rainFail.count>=2){rnShowFailure();return;}
@@ -793,17 +793,17 @@ function renderRainNow(){
     +'<span style="font-size:14px;color:rgba(255,255,255,.55)">気象庁</span></div>';
   /* 左下スケール: 上限10mm/h（目盛2/5/10、右上も上限10mm固定）。
      10超=黄・20超=赤の色の決まりは維持し、ピークの実値は数字で出す。 */
-  var W=560,x0=56,bw=(W-x0)/60,CAP=10;
-  var svgH=Math.max(170,(el.clientHeight||260)-70);
-  var base=svgH-26,barMax=base-34;
-  s+='<svg width="560" height="'+svgH+'" viewBox="0 0 560 '+svgH+'">';
+  var W=Math.max(260,(el.clientWidth||560)-32),x0=46,bw=(W-x0)/60,CAP=10;
+  var svgH=Math.max(70,(el.clientHeight||260)-78);
+  var base=svgH-24,barMax=base-22;
+  s+='<svg width="'+W+'" height="'+svgH+'" style="width:'+W+'px;height:'+svgH+'px" viewBox="0 0 '+W+' '+svgH+'">';
   [5,10].forEach(function(g){
     var gy=base-Math.min(g,CAP)/CAP*barMax;
     s+='<line x1="'+x0+'" y1="'+gy.toFixed(1)+'" x2="'+W+'" y2="'+gy.toFixed(1)+'" stroke="rgba(255,255,255,.28)" stroke-width="1" stroke-dasharray="5 5"/>';
-    s+='<text x="'+(x0-10)+'" y="'+(gy+7).toFixed(1)+'" font-size="20" font-weight="600" fill="rgba(255,255,255,.92)" text-anchor="end">'+g+'</text>';
+    s+='<text x="'+(x0-8)+'" y="'+(gy+5).toFixed(1)+'" font-size="15" font-weight="600" fill="rgba(255,255,255,.92)" text-anchor="end">'+g+'</text>';
   });
-  s+='<text x="'+(x0-10)+'" y="'+(base+7)+'" font-size="20" font-weight="600" fill="rgba(255,255,255,.92)" text-anchor="end">0</text>';
-  s+='<text x="0" y="18" font-size="16" fill="rgba(255,255,255,.65)">mm/h</text>';
+  s+='<text x="'+(x0-8)+'" y="'+(base+5)+'" font-size="15" font-weight="600" fill="rgba(255,255,255,.92)" text-anchor="end">0</text>';
+  s+='<text x="0" y="12" font-size="12" fill="rgba(255,255,255,.65)">mm/h</text>';
   var peakV=0,peakM=0;
   for(var m=0;m<60;m++){
     var f=m/5;
@@ -812,13 +812,13 @@ function renderRainNow(){
     var cAt=cls[Math.min(12,Math.round((refAge+m)/5))];
     var col=(cAt>4||v>20)?'#FF3B30':(cAt===4||v>10)?'#FFD60A':'#7DD3FC';
     var bh=Math.min(v,CAP)/CAP*barMax;
-    if(v>0.05&&bh<6)bh=6; /* 雨見込みの棒は最低6pxで必ず見える */
+    if(v>0.05&&bh<4)bh=4; /* 雨見込みの棒は最低4pxで必ず見える */
     if(bh>0)s+='<rect x="'+(x0+m*bw+0.4).toFixed(1)+'" y="'+(base-bh).toFixed(1)+'" width="'+(bw-0.8).toFixed(1)+'" height="'+bh.toFixed(1)+'" fill="'+col+'"/>';
   }
   s+='<line x1="'+x0+'" y1="'+base+'" x2="'+W+'" y2="'+base+'" stroke="rgba(255,255,255,.45)" stroke-width="1.5"/>';
   [[0,'現在'],[10,'10分'],[20,'20分'],[30,'30分'],[40,'40分'],[50,'50分']].forEach(function(p){
-    var x=Math.max(x0+24,Math.min(W-24,x0+p[0]*bw));
-    s+='<text x="'+x.toFixed(0)+'" y="'+(svgH-4)+'" font-size="17" fill="rgba(255,255,255,.85)" text-anchor="middle">'+p[1]+'</text>';
+    var x=p[0]===0?x0+4:Math.min(W-20,x0+p[0]*bw);
+    s+='<text x="'+x.toFixed(0)+'" y="'+(svgH-5)+'" font-size="12.5" fill="rgba(255,255,255,.85)" text-anchor="middle">'+p[1]+'</text>';
   });
   s+='</svg>';
   el.innerHTML=s;rainDisp={base:rainNowState.base,barV:barV,at:Date.now(),html:s,key:dispKey};
@@ -833,6 +833,9 @@ fetchRainNow();
   setTimeout(function(){fetchRainNow();scheduleRainFetch();},Math.max(1000,next-now));
 })();
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')fetchRainNow();});
+(function(){var el=document.getElementById('rainnow');if(!el||!window.ResizeObserver)return;var last='';
+ new ResizeObserver(function(){var k=el.clientWidth+'x'+el.clientHeight;
+  if(el.clientWidth>0&&el.clientHeight>0&&k!==last){last=k;rainDisp.key=null;renderRainNow();}}).observe(el);})();
 startTimers();
 
 window.__monitor={render:render,judgeLevels:judgeLevels,judgeCalorie:judgeCalorie,
@@ -886,8 +889,14 @@ window.__monitor={render:render,judgeLevels:judgeLevels,judgeCalorie:judgeCalori
 .gtrow{flex-wrap:nowrap!important;gap:8px}.gt{white-space:nowrap}
 #pext{font-size:13px!important;white-space:nowrap}
 .pnow{white-space:nowrap;font-size:27px!important}
-.rainnow svg{width:100%!important;height:auto!important}
+.judge{flex:.75 1 0!important}.wind{flex:.95 1 0!important}.rainnow{flex:1.6 1 0!important;padding:10px 16px 8px!important}
+.rainnow svg{width:100%!important;height:auto!important;flex:none!important;display:block;margin-top:4px}
 .wind svg{width:76px!important;height:76px!important}
+@media (max-height:720px){
+.hero{height:56px!important}.htemp{font-size:50px!important}.hhl .hi,.hhl .lo{font-size:30px!important}
+.avg{padding:10px 14px!important}.avg .big{font-size:30px!important}.avg .cap,.avg .side{font-size:14px!important}
+.kcal{font-size:30px!important}.wind .dir{font-size:22px!important}.wind .spd{font-size:21px!important}
+.wind svg{width:54px!important;height:54px!important}.rnmsg,.rnnow{font-size:15px!important}}
 </style>
 <script>
 function fixGraphs(){
