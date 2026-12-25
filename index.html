@@ -92,6 +92,11 @@ html,body{width:100vw!important;height:var(--appH,100dvh)!important;overflow:hid
 .wbar{width:38px!important}.wcol{gap:7px!important}.wcol svg{width:34px!important;height:34px!important}
 .herocard{padding:16px 18px!important}.hero{height:92px!important}.htemp{font-size:82px!important}
 .hhl .lab{font-size:17px!important}.hhl .hi,.hhl .lo{font-size:40px!important}
+.hhl{gap:8px!important;margin-top:10px!important;align-items:stretch!important}
+.hhl .hbox{flex:1 1 0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:1px solid rgba(95,232,245,.38);border-radius:12px;background:rgba(95,232,245,.06);padding:6px 0 8px}
+.hhl .lab{writing-mode:vertical-rl;letter-spacing:1px;line-height:1;flex:0 0 17px;text-align:center;margin-right:5px!important}
+.hhl .val{flex:0 0 80px;text-align:left;font-size:32px!important;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hhl .hum{color:#FFD60A}.hhl .hum small{font-size:18px;font-weight:600;margin-left:2px}
 .avg{padding:16px 18px!important;margin-top:14px!important}.avg .big{font-size:44px!important}.avg .cap{font-size:17px!important}.avg .side{font-size:17px!important}
 .kcal{font-size:42px!important}.kcal small{font-size:19px!important}.js{font-size:14px!important}
 .wind .dir{font-size:30px!important}.wind .spd{font-size:29px!important}.wind .g{font-size:17px!important}
@@ -171,7 +176,7 @@ html,body{width:100vw!important;height:var(--appH,100dvh)!important;overflow:hid
 })();
 </script></head><body><div class="wrap"><div class="left">
 <div class="glass herocard"><div class="hero" id="hero"></div>
-<div class="hhl"><span><span class="lab">最高</span><span class="hi" id="hi"></span></span><span><span class="lab">最低</span><span class="lo" id="lo"></span></span></div></div>
+<div class="hhl"><span class="hbox"><span class="lab">最高</span><span class="val hi" id="hi"></span></span><span class="hbox"><span class="lab">最低</span><span class="val lo" id="lo"></span></span><span class="hbox"><span class="lab">湿度</span><span class="val hum" id="hum"></span></span></div></div>
 <div class="glass avg"><div><div class="big" id="avgBig"></div><div class="cap" id="avgCap"></div></div><div class="side" id="avgSide"></div></div>
 <div class="lower"><div class="thirds"><div class="judge" id="judge"></div>
 <div class="glass wind" id="wind"></div>
@@ -264,7 +269,7 @@ window.__monitorConfig={device:'iphone'};
 .rainnow svg{width:100%!important;height:auto!important;flex:none!important;display:block;margin-top:4px}
 .wind svg{width:76px!important;height:76px!important}
 @media (max-height:720px){
-.hero{height:56px!important}.htemp{font-size:50px!important}.hhl .hi,.hhl .lo{font-size:30px!important}
+.hero{height:56px!important}.htemp{font-size:50px!important}.hhl .hi,.hhl .lo{font-size:30px!important}.hhl .val{flex-basis:70px;font-size:28px!important}.hhl .lab{font-size:15px!important;flex-basis:15px}
 .avg{padding:10px 14px!important}.avg .big{font-size:30px!important}.avg .cap,.avg .side{font-size:14px!important}
 .kcal{font-size:30px!important}.wind .dir{font-size:22px!important}.wind .spd{font-size:21px!important}
 .wind svg{width:54px!important;height:54px!important}.rnmsg,.rnnow{font-size:15px!important}}
@@ -279,7 +284,7 @@ function fixGraphs(){
   svg.querySelectorAll('text').forEach(function(t){
    var x=parseFloat(t.getAttribute('x')||0), y=parseFloat(t.getAttribute('y')||0);
    var fs=parseFloat(t.getAttribute('font-size')||20);
-   var target=fs>=28?15:(fs>=24?13.5:11);
+   var target=t.classList&&t.classList.contains('pscale')?10:(fs>=28?15:(fs>=24?13.5:11));
    var cx=(target/fs)/sx, cy=(target/fs)/sy;
    t.setAttribute('transform','translate('+x+' '+y+') scale('+cx.toFixed(3)+' '+cy.toFixed(3)+') translate('+(-x)+' '+(-y)+')');
   });

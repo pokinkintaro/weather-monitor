@@ -2,7 +2,7 @@
    数値・計算・判定・文言・描画・データ取得はここ1か所で管理する。
    レイアウト（CSS・DOM）は各HTML側。端末差は __monitorConfig.device で分岐し、
    従来の表示値をそのまま再現する。直す時はこのファイルだけ直せば両方に反映される。 */
-window.__monitorCoreVersion='2026-12-25-1750';
+window.__monitorCoreVersion='2026-12-25-1819';
 var __monitorCfg=window.__monitorConfig||{};
 var IS_IPHONE=(__monitorCfg.device==='iphone');
 function fit(){if(IS_IPHONE){document.body.style.transform='none';return;}var s=Math.min(innerWidth/1920,innerHeight/1080);var x=(innerWidth-1920*s)/2;var y=(innerHeight-1080*s)/2;document.body.style.transform='translate('+x+'px,'+y+'px) scale('+s+')';}
@@ -99,7 +99,7 @@ function isRainCode(code){return[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99
 
 var API='https://api.open-meteo.com/v1/forecast?latitude=35.71&longitude=139.80'
  +'&timezone=Asia%2FTokyo&past_days=1&forecast_days=9&wind_speed_unit=ms'
- +'&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl'
+ +'&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl'
  +'&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,pressure_msl'
  +'&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max';
 
@@ -183,6 +183,7 @@ function interp(arr,h){
 function render(data){
   if(!data){var h=document.getElementById('hero');if(h)h.innerHTML='<div class="htemp">--°</div>';
     ['hi','lo','avgBig'].forEach(function(id){var e=document.getElementById(id);if(e)e.textContent='--';});
+    var he=document.getElementById('hum');if(he)he.innerHTML='--<small>%</small>';
     var c=document.getElementById('avgCap');if(c)c.textContent='取得中';return;}
   var now=nowDate(),today=dateStr(now);
   var nowH=now.getHours()+now.getMinutes()/60+now.getSeconds()/3600;
@@ -206,6 +207,8 @@ function render(data){
   document.getElementById('hero').innerHTML=hero;
   document.getElementById('hi').textContent=fmt1(todayMax)+'°';
   document.getElementById('lo').textContent=fmt1(todayMin)+'°';
+  var humEl=document.getElementById('hum');
+  if(humEl)humEl.innerHTML=(cur.relative_humidity_2m==null||isNaN(cur.relative_humidity_2m))?'--<small>%</small>':Math.round(cur.relative_humidity_2m)+'<small>%</small>';
 
   /* 昨日同時刻比較（現在気温はヒーローと同一値） */
   var yTemp=hi24>=24?interp(H.temperature_2m,hi24-24+nowH):null;
@@ -346,7 +349,7 @@ function render(data){
   pg+='</g>';
   for(var v2=ps.lo;v2<=ps.hi+0.001;v2+=ps.step){
     pg+='<line x1="76" y1="'+PY(v2).toFixed(1)+'" x2="1012" y2="'+PY(v2).toFixed(1)+'" stroke="rgba(255,255,255,.22)" stroke-width="1.5"/>'
-      +'<text x="54" y="'+(PY(v2)+9).toFixed(1)+'" font-size="26" fill="rgba(255,255,255,.85)" text-anchor="end">'+Math.round(v2)+'</text>';
+      +'<text class="pscale" x="'+(IS_IPHONE?42:44)+'" y="'+(PY(v2)+7).toFixed(1)+'" font-size="20" fill="rgba(255,255,255,.85)" text-anchor="end">'+Math.round(v2)+'</text>';
   }
   /* 昨日・今日・明日の各日最高／最低気圧。頂点・底点が箱内にある間だけ表示、小数点1桁 */
   var pLabArr=[];
