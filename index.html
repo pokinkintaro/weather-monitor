@@ -622,6 +622,7 @@ var RN_CLASSES=[[0,0],[0,1],[1,5],[5,10],[10,20],[20,30],[30,50],[50,80],[80,999
 var RN_REP=[0,0.5,3,7.5,10,10,10,10,10]; /* 階級代表値は中点寄り、過大にしない */
 var RN_COLORS=[[242,242,255],[160,210,255],[33,140,255],[0,65,255],[250,245,0],[255,153,0],[255,40,0],[180,0,104]];
 var rainNowState={classes:null,base:null};
+var rainFail={count:0,last:null,retryTimer:null,inFlight:false};
 var rainDisp={base:null,barV:null,at:0,html:null,key:null}; /* 安定化: 同じ基準・同じ5分枠では再描画しない */
 function rnQuant5(m){return Math.max(5,Math.round(m/5)*5);}
 function rnBaseEpoch(b){return Date.UTC(+b.slice(0,4),+b.slice(4,6)-1,+b.slice(6,8),+b.slice(8,10),+b.slice(10,12),+b.slice(12,14));}
@@ -639,42 +640,90 @@ function rnClassOf(r,g,b,a){
   return bd<=3600?best:0;
 }
 function rnTileClass(base,valid){
-  return new Promise(function(resolve){
-    var img=new Image();img.crossOrigin='anonymous';
-    img.onload=function(){
-      try{
-        var cv=document.createElement('canvas');cv.width=256;cv.height=256;
-        var cx=cv.getContext('2d');cx.drawImage(img,0,0);
-        var imgd=cx.getImageData(165,30,5,5).data,cnt=[0,0,0,0,0,0,0,0,0]; /* 墨田区周辺5x5の最頻階級（最大だと隣の強い雨を拾って過大になる） */
-        for(var p=0;p<imgd.length;p+=4){cnt[rnClassOf(imgd[p],imgd[p+1],imgd[p+2],imgd[p+3])]++;}
-        var best=0;for(var ci=1;ci<9;ci++){if(cnt[ci]>cnt[best])best=ci;}
-        resolve(best);
-      }catch(e){resolve(null);}
-    };
-    img.onerror=function(){resolve(null);};
-    img.src='https://www.jma.go.jp/bosai/jmatile/data/nowc/'+base+'/none/'+valid+'/surf/hrpns/10/909/403.png';
-  });
+  var url='https://www.jma.go.jp/bosai/jmatile/data/nowc/'+base+'/none/'+valid+'/surf/hrpns/10/909/403.png';
+  function classFromBitmap(bmp){
+    var cv=document.createElement('canvas');cv.width=256;cv.height=256;
+    var cx=cv.getContext('2d');cx.drawImage(bmp,0,0);
+    var imgd=cx.getImageData(165,30,5,5).data,cnt=[0,0,0,0,0,0,0,0,0];
+    for(var p=0;p<imgd.length;p+=4){cnt[rnClassOf(imgd[p],imgd[p+1],imgd[p+2],imgd[p+3])]++;}
+    var best=0;for(var ci=1;ci<9;ci++){if(cnt[ci]>cnt[best])best=ci;}
+    return best;
+  }
+  function viaImage(){
+    return new Promise(function(resolve){
+      var img=new Image();img.crossOrigin='anonymous';
+      var done=false,timer=setTimeout(function(){if(!done){done=true;resolve(null);}},3000);
+      img.onload=function(){if(done)return;done=true;clearTimeout(timer);try{resolve(classFromBitmap(img));}catch(e){resolve(null);}};
+      img.onerror=function(){if(done)return;done=true;clearTimeout(timer);resolve(null);};
+      img.src=url;
+    });
+  }
+  if(window.fetch&&window.createImageBitmap){
+    var ctl=(window.AbortController?new AbortController():null);
+    var timer2=ctl?setTimeout(function(){ctl.abort();},4000):null;
+    return fetch(url,{cache:'no-store',signal:ctl?ctl.signal:undefined}).then(function(r){
+      if(timer2)clearTimeout(timer2);
+      if(!r.ok)throw new Error(r.status);
+      return r.blob();
+    }).then(function(blob){return createImageBitmap(blob);})
+      .then(function(bmp){var c=classFromBitmap(bmp);if(bmp.close)bmp.close();return c;})
+      .catch(function(){return viaImage();});
+  }
+  return viaImage();
+}
+function rnShowFailure(){
+  if(rainNowState.classes){renderRainNow();return;}
+  var el=document.getElementById('rainnow');if(!el)return;
+  el.innerHTML='<div class="rnrow"><span class="rnmsg">今後1時間の雨</span><span class="rnnow" style="color:#FFD60A">取得失敗・再試行中</span></div>'
+    +'<div class="rnrow" style="margin-top:2px"><span style="font-size:20px;font-weight:600;color:#a5f3fc">気象庁データに接続できていません</span>'
+    +'<span style="font-size:14px;color:rgba(255,255,255,.55)">自動で再取得します</span></div>';
 }
 function fetchRainNow(){
-  var j=function(u){return fetch(u,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});};
+  if(rainFail.inFlight)return Promise.resolve();
+  if(rainFail.retryTimer){clearTimeout(rainFail.retryTimer);rainFail.retryTimer=null;}
+  rainFail.inFlight=true;
+  var j=function(u){
+    var ctl=(window.AbortController?new AbortController():null);
+    var timer=ctl?setTimeout(function(){ctl.abort();},10000):null;
+    return fetch(u,{cache:'no-store',signal:ctl?ctl.signal:undefined}).then(function(r){
+      if(timer)clearTimeout(timer);
+      if(!r.ok)throw new Error(r.status);
+      return r.json();
+    },function(e){if(timer)clearTimeout(timer);throw e;});
+  };
   return Promise.all([
     j('https://www.jma.go.jp/bosai/jmatile/data/nowc/targetTimes_N1.json'),
     j('https://www.jma.go.jp/bosai/jmatile/data/nowc/targetTimes_N2.json')
   ]).then(function(res){
     var n1=res[0].slice().sort(function(a,b){return a.validtime<b.validtime?-1:1;});
-    var cur=n1[n1.length-1];
-    var fut=res[1].filter(function(e){return e.basetime===cur.basetime;})
-      .sort(function(a,b){return a.validtime<b.validtime?-1:1;}).slice(0,12);
-    if(fut.length<12){if(rainNowState.classes)renderRainNow();return;} /* 将来分が揃うまで前回表示を保持（平坦化しない） */
-    if(rainNowState.base===cur.basetime&&rainNowState.classes&&rainNowState.classes.length>=13){renderRainNow();return;}
+    var cur=null,fut=[];
+    for(var i=n1.length-1;i>=0;i--){
+      var f=res[1].filter(function(e){return e.basetime===n1[i].basetime;})
+        .sort(function(a,b){return a.validtime<b.validtime?-1:1;}).slice(0,12);
+      if(f.length>=6){cur=n1[i];fut=f;break;}
+    }
+    if(!cur)throw new Error('no-matching-basetime');
+    while(fut.length<12)fut.push(fut[fut.length-1]);
+    if(rainNowState.base===cur.basetime&&rainNowState.classes&&rainNowState.classes.length>=13){
+      rainFail.count=0;renderRainNow();return;
+    }
     var entries=[cur].concat(fut);
     return Promise.all(entries.map(function(e){return rnTileClass(e.basetime,e.validtime);}))
       .then(function(classes){
-        if(classes.indexOf(null)>=0&&!rainNowState.classes)return;
-        rainNowState={classes:classes.map(function(c){return c==null?0:c;}),base:cur.basetime};
+        var ok=classes.filter(function(c){return c!=null;}).length;
+        if(ok<7||classes[0]==null)throw new Error('tiles-'+ok+'/13');
+        var last=classes[0];
+        rainNowState={classes:classes.map(function(c){if(c==null)return last;last=c;return c;}),base:cur.basetime};
+        rainFail.count=0;rainFail.last=null;
         renderRainNow();
       });
-  }).catch(function(){});
+  }).catch(function(e){
+    rainFail.count++;rainFail.last=String(e&&e.message||e);
+    if(window.console)console.warn('rain nowcast failed',rainFail.count,rainFail.last);
+    if(rainFail.count>=2)rnShowFailure();
+    if(rainFail.retryTimer)clearTimeout(rainFail.retryTimer);
+    rainFail.retryTimer=setTimeout(fetchRainNow,15000);
+  }).then(function(){rainFail.inFlight=false;});
 }
 function rnRange(c){
   if(c===0)return '0';
@@ -688,6 +737,7 @@ function renderRainNow(){
   var dispKey=cls?(rainNowState.base+'/'+refAge):null;
   if(cls&&rainDisp.html&&rainDisp.key===dispKey){if(el.innerHTML!==rainDisp.html)el.innerHTML=rainDisp.html;return;}
   if(!cls){
+    if(typeof rainFail!=='undefined'&&rainFail.count>=2){rnShowFailure();return;}
     el.innerHTML='<div class="rnrow"><span class="rnmsg">今後1時間の雨</span><span class="rnnow">取得中</span></div>';
     return;
   }
@@ -744,10 +794,10 @@ function renderRainNow(){
   /* 左下スケール: 上限10mm/h（目盛2/5/10、右上も上限10mm固定）。
      10超=黄・20超=赤の色の決まりは維持し、ピークの実値は数字で出す。 */
   var W=560,x0=56,bw=(W-x0)/60,CAP=10;
-  var svgH=Math.max(96,(el.clientHeight||220)-94);
+  var svgH=Math.max(170,(el.clientHeight||260)-70);
   var base=svgH-26,barMax=base-34;
   s+='<svg width="560" height="'+svgH+'" viewBox="0 0 560 '+svgH+'">';
-  [2,5,10].forEach(function(g){
+  [5,10].forEach(function(g){
     var gy=base-Math.min(g,CAP)/CAP*barMax;
     s+='<line x1="'+x0+'" y1="'+gy.toFixed(1)+'" x2="'+W+'" y2="'+gy.toFixed(1)+'" stroke="rgba(255,255,255,.28)" stroke-width="1" stroke-dasharray="5 5"/>';
     s+='<text x="'+(x0-10)+'" y="'+(gy+7).toFixed(1)+'" font-size="20" font-weight="600" fill="rgba(255,255,255,.92)" text-anchor="end">'+g+'</text>';
@@ -785,7 +835,7 @@ fetchRainNow();
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')fetchRainNow();});
 startTimers();
 
-window.__monitor={render:render,judgePressureDiff:judgePressureDiff,judgeCalorie:judgeCalorie,
+window.__monitor={render:render,judgeLevels:judgeLevels,judgeCalorie:judgeCalorie,
   windDirName:windDirName,normalMax:normalMax,fetchNow:doFetch,state:state,
   setIntervals:function(f,t){FETCH_MS=f;TICK_MS=t;startTimers();scheduleFetch(f);}};
 </script>
